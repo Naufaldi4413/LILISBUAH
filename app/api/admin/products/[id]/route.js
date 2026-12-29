@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { savePhoto, deletePhoto } from '@/lib/upload';
 import { NextResponse } from 'next/server';
 const bad = (m) => NextResponse.json({ error: m }, { status: 400 });
 export async function PATCH(req, { params }) {
@@ -6,13 +7,21 @@ export async function PATCH(req, { params }) {
   const body = await req.json();
   try {
     if ('name' in body) {
-      const data = { name: body.name, price: +body.price, category: body.category || 'Buah', description: body.description || '' };
-      if (body.image !== undefined) data.image = body.image || '';
+      if (!String(body.name).trim() || !Number.isInteger(+body.price) || +body.price <= 0) return bad('Nama wajib diisi dan harga harus lebih dari 0');
+      const data = { name: body.name, price: +body.price, unit: body.unit || 'kg', category: body.category || 'Buah', description: body.description || '' };
+      let lama = '';
+      if (body.image) { // hanya diganti bila admin memilih file baru
+        lama = (await db.product.findUnique({ where: { id } }))?.image;
+        data.image = await savePhoto(body.image);
+      }
       await db.product.update({ where: { id }, data });
+      await deletePhoto(lama);
       return NextResponse.json({ ok: true });
     }
     if ('archived' in body) { await db.product.update({ where: { id }, data: { archived: !!body.archived } }); return NextResponse.json({ ok: true }); }
-    const { type, qty } = body; const p = await db.product.findUnique({ where: { id } });
+    const { type, qty } = body;
+    if (!['MASUK', 'KELUAR'].includes(type) || !Number.isInteger(qty) || qty <= 0) return bad('Jumlah harus bilangan bulat lebih dari 0');
+    const p = await db.product.findUnique({ where: { id } });
     const delta = type === 'MASUK' ? qty : -qty;
     if (p.stock + delta < 0) return bad('Stok tidak cukup');
     await db.$transaction([

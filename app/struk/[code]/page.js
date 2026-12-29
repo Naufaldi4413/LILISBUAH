@@ -34,10 +34,11 @@ export default async function Struk({ params }) {
           <div><dt>No. HP</dt><dd>{o.phone}</dd></div>
         </dl>
         <table className="rc-items"><thead><tr><th>Item</th><th>Qty</th><th>Harga</th><th>Jumlah</th></tr></thead><tbody>
-          {o.items.map((i) => (<tr key={i.id}><td>{i.product.name}</td><td>{i.qty}</td><td>{rp(i.price)}</td><td>{rp(i.price * i.qty)}</td></tr>))}
+          {o.items.map((i) => (<tr key={i.id}><td>{i.product.name}</td><td>{i.qty} {i.product.unit}</td><td>{rp(i.price)}</td><td>{rp(i.price * i.qty)}</td></tr>))}
         </tbody></table>
         <div className="rc-sum">
           <div><span>Subtotal</span><span>{rp(o.subtotal || o.total)}</span></div>
+          <div><span>Ongkir</span><span>{rp(o.shipping)}</span></div>
           {o.discount > 0 && <div><span>Diskon ({o.voucher})</span><span>-{rp(o.discount)}</span></div>}
           <div className="rc-total"><span>Total</span><span>{rp(o.total)}</span></div>
           <div><span>Metode bayar</span><span>{pm?.label || o.method}</span></div>

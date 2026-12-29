@@ -52,13 +52,13 @@ export default function Cek() {
             {o.pay?.accountNo && (<div className="rek" style={{ marginTop: 12 }}><small>{o.pay.image ? 'Atau kirim' : 'Kirim'} ke e-wallet{o.pay.bank ? ` ${o.pay.bank}` : ''}</small><b>{o.pay.accountNo}</b>{o.pay.accountName && <small>a.n. {o.pay.accountName}</small>}
               <button type="button" onClick={() => navigator.clipboard?.writeText(o.pay.accountNo).then(() => alert('No. e-wallet disalin'))}>Salin nomor</button></div>)}
             {o.pay?.note && <p className="hint">{o.pay.note}</p>}</div>)
-            : (<><p>Transfer sebesar <b>{rp(o.total)}</b>, lalu upload foto bukti transfernya.</p><div className="rek"><small>{o.pay?.bank}</small><b>{o.pay?.accountNo}</b><small>a.n. {o.pay?.accountName}</small>
+            : !o.pay?.accountNo ? <p>Total <b>{rp(o.total)}</b>. Minta nomor DANA ke <a href="https://wa.me/6282228503755">WhatsApp 0822-2850-3755</a>, lalu kirim bukti di bawah.</p> : (<><p>Transfer sebesar <b>{rp(o.total)}</b>, lalu upload foto bukti transfernya.</p><div className="rek"><small>{o.pay?.bank}</small><b>{o.pay?.accountNo}</b><small>a.n. {o.pay?.accountName}</small>
               <button type="button" onClick={() => navigator.clipboard?.writeText(o.pay.accountNo).then(() => alert('No. rekening disalin'))}>Salin no. rekening</button></div>
               {o.pay?.note && <p className="hint" style={{ whiteSpace: 'pre-line' }}>{o.pay.note}</p>}</>)}
           {o.proof && <><p><Icon name="check" size={18} className="ico-in ok" /> Bukti sudah terkirim, menunggu dicek admin.</p><img className="proof" src={o.proof} alt="Bukti pembayaran" /></>}
           <input type="url" name="proofUrl" placeholder="Paste URL gambar bukti pembayaran" required /><button>{o.proof ? 'Ganti bukti' : 'Kirim bukti'}</button></form>)}
         <div className="card"><h3>Isi pesanan</h3>
-          {o.items.map((i) => <div className="line" key={i.id}><span>{i.product.name} <small style={{ color: 'var(--muted)' }}>x{i.qty}</small></span><b>{rp(i.price * i.qty)}</b></div>)}</div>
+          {o.items.map((i) => <div className="line" key={i.id}><span>{i.product.name} <small style={{ color: 'var(--muted)' }}>{i.qty} {i.product.unit} × {rp(i.price)}/{i.product.unit}</small></span><b>{rp(i.price * i.qty)}</b></div>)}</div>
         {o.status === 'SELESAI' && (<div className="card"><h3>Bagaimana buahnya?</h3><p className="hint">Memberi ulasan itu opsional.</p>
           {o.items.map((i) => o.reviews.some((r) => r.productId === i.productId)
             ? <p key={i.id} className="rv"><Icon name="check" size={16} className="ico-in ok" /> Ulasan untuk {i.product.name} sudah terkirim.</p> : <Review key={i.id} item={i} send={send} />)}</div>)}
@@ -67,6 +67,7 @@ export default function Cek() {
         <div className="card sum"><h3>Ringkasan</h3>
           <div className="line"><span>Pembayaran</span><span>{o.pay?.label || o.method}</span></div>
           <div className="line"><span>Subtotal</span><span>{rp(o.subtotal || o.total)}</span></div>
+          <div className="line"><span>Ongkir</span><span>{rp(o.shipping)}</span></div>
           {o.discount > 0 && <div className="line disc"><span>Diskon ({o.voucher})</span><span>-{rp(o.discount)}</span></div>}
           <div className="line total"><span>Total</span><span>{rp(o.total)}</span></div></div>
         <div className="card"><h3>Pengiriman</h3><p className="dl"><b>{o.name}</b>{o.phone}</p><p className="dl">{o.address}</p></div>

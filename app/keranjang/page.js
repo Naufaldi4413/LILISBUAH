@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { TOKO, ONGKIR } from '@/lib/toko';
 import { Icon } from '@/components/AdminIcons';
 const clampQty = (v) => Math.max(1, Math.min(50, Math.floor(+v) || 1));
 export default function Cart() {
   const [cart, setCart] = useState([]); const [f, setF] = useState({ name: '', phone: '', address: '', voucher: '' }); const [err, setErr] = useState(''); const [pays, setPays] = useState([]); const [loggedIn, setLoggedIn] = useState(false); const [method, setMethod] = useState('');
-  const [busy, setBusy] = useState(false); const [ft, setFt] = useState(''); const [hp, setHp] = useState('');
+  const [zone, setZone] = useState(''); const [busy, setBusy] = useState(false); const [ft, setFt] = useState(''); const [hp, setHp] = useState('');
   // verifikasi nomor HP (OTP WhatsApp)
   const [otp, setOtp] = useState({ required: true, verified: false, sent: false, code: '', msg: '', err: '', busy: false, wait: 0, dev: '' });
   const patch = (p) => setOtp((o) => ({ ...o, ...p }));
@@ -47,9 +48,10 @@ export default function Cart() {
   const submit = async () => {
     if (busy) return; setErr('');
     if (otp.required && !otp.verified) return setErr('Verifikasi nomor HP dulu (tombol "Minta kode" di bawah kolom No. HP).');
+    if (!zone) return setErr('Pilih jarak pengiriman.');
     setBusy(true);
     try {
-      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, items: cart.map((c) => ({ id: c.id, qty: c.qty })), method, website: hp, ft }) });
+      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, zone, items: cart.map((c) => ({ id: c.id, qty: c.qty })), method, website: hp, ft }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { if (d.needVerify) patch({ verified: false }); setBusy(false); return setErr(d.error || 'Gagal membuat pesanan'); }
       localStorage.removeItem('cart'); location.href = `/pesanan?code=${d.code}&phone=${encodeURIComponent(d.phone)}`;
@@ -57,7 +59,7 @@ export default function Cart() {
   };
   if (!cart.length) return <div className="nofoot"><p>Keranjang kosong.</p></div>;
   return (<div className="nofoot"><h1>Keranjang & Checkout</h1>
-    <table className="carttbl"><tbody>{cart.map((c, i) => (<tr key={c.id}><td>{c.name}</td>
+    <table className="carttbl"><tbody>{cart.map((c, i) => (<tr key={c.id}><td>{c.name}<br /><small>Rp {c.price.toLocaleString('id-ID')}/{c.unit || 'kg'}</small></td>
       <td><input type="number" min="1" max="50" value={c.qty} onChange={(e) => save(cart.map((x, j) => j === i ? { ...x, qty: clampQty(e.target.value) } : x))} /></td>
       <td>Rp {(c.price * c.qty).toLocaleString('id-ID')}</td><td><button onClick={() => save(cart.filter((_, j) => j !== i))}>Hapus</button></td></tr>))}</tbody></table>
     <h3>Subtotal: Rp {total.toLocaleString('id-ID')}</h3>
@@ -76,13 +78,16 @@ export default function Cart() {
           {otp.err && <p className="warn" role="alert">{otp.err}</p>}
         </div>))}
       <textarea placeholder="Alamat pengiriman lengkap" value={f.address} onChange={set('address')} maxLength={300} autoComplete="street-address" />
+      <label>Jarak dari toko (ongkir)<select value={zone} onChange={(e) => setZone(e.target.value)}><option value="">Pilih jarak</option>{Object.entries(ONGKIR).map(([k, [l, h]]) => <option key={k} value={k}>{l}: {h ? 'Rp ' + h.toLocaleString('id-ID') : 'gratis'}</option>)}</select></label>
+      <p><small>Lebih dari 10 km? <a href={TOKO.waLink}>Konfirmasi dulu lewat WhatsApp {TOKO.wa}</a>. {TOKO.batas} Toko buka 07.00–21.00 WIB.</small></p>
+      {zone && <p><b>Ongkir: Rp {ONGKIR[zone][1].toLocaleString('id-ID')}. Total sebelum diskon: Rp {(total + ONGKIR[zone][1]).toLocaleString('id-ID')}</b></p>}
       <input placeholder="Kode voucher (opsional)" value={f.voucher} onChange={set('voucher')} maxLength={30} />
       {/* kolom jebakan untuk bot: disembunyikan dari pengguna asli */}
       <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
         <label>Website<input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} /></label></div>
       <h3>Metode pembayaran</h3>
       <div className="paymeth">{pays.map((p) => (<label key={p.key}><input type="radio" name="method" value={p.key} checked={method === p.key} onChange={() => setMethod(p.key)} />
-        <span><b>{p.label}</b>{p.key === 'COD' && <small>Bayar tunai ke kurir saat pesanan tiba (ada batas nilai pesanan)</small>}{p.key === 'QRIS' && <small>Barcode / nomor e-wallet muncul setelah pesanan dibuat</small>}{p.key === 'TRANSFER' && <small>No. rekening muncul setelah pesanan dibuat</small>}</span></label>))}
+        <span><b>{p.label}</b>{p.key === 'COD' && <small>Bayar tunai saat diantar atau saat diambil di toko</small>}{p.key === 'QRIS' && <small>Barcode / nomor e-wallet muncul setelah pesanan dibuat</small>}{p.key === 'TRANSFER' && <small>Nomor DANA diberikan setelah pesanan dibuat atau lewat WhatsApp</small>}</span></label>))}
         {!pays.length && <p className="warn">Belum ada metode pembayaran aktif. Hubungi penjual.</p>}</div>
       {err && <p className="warn" role="alert">{err}</p>}<button onClick={submit} disabled={!method || busy || !ft}>{busy ? 'Memproses...' : 'Konfirmasi Pesanan'}</button>
       {loggedIn ? <p><small>Masuk sebagai akunmu. Data pengiriman terisi otomatis dan pesanan tersimpan di riwayat.</small></p> : <p><small>Punya akun? <a href="/masuk">Masuk</a> agar data terisi otomatis dan riwayat tersimpan.</small></p>}</div></div>);

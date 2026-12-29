@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/auth';
 import { ensureMethods, available } from '@/lib/payments';
 import { LIMITS, getIp, sameOrigin, normalizePhone, rateLimit, waitText, isBlocked, findOrder, maintenance } from '@/lib/security';
 import { otpRequired, isPhoneVerified } from '@/lib/otp';
+import { ONGKIR } from '@/lib/toko';
 import { readToken } from '@/lib/token';
 import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,9 @@ export async function POST(req) {
   }
   if ([...want.values()].some((q) => q > LIMITS.maxQty)) return fail(`Jumlah per produk maksimal ${LIMITS.maxQty}`);
 
+  const zone = Object.hasOwn(ONGKIR, d.zone) ? ONGKIR[d.zone] : null;
+  if (!zone) return fail('Pilih jarak pengiriman');
+
   // 3) daftar blokir
   if (await isBlocked(phone, ip)) return fail('Pesanan tidak dapat diproses. Hubungi penjual.', 403);
 
@@ -77,22 +81,24 @@ export async function POST(req) {
       const vin = String(d.voucher || '').trim();
       if (vin) {
         const v = await tx.voucher.findUnique({ where: { code: vin.toUpperCase() } });
-        if (!v || !v.active) throw new Error('Kode voucher tidak valid');
-        if (await tx.order.findFirst({ where: { phone, voucher: v.code, status: { not: 'DIBATALKAN' } } })) throw new Error('Voucher ini sudah pernah kamu pakai');
-        discount = Math.floor((subtotal * v.percent) / 100); vcode = v.code;
+        if (!v || !v.active || (v.endsAt && v.endsAt < new Date())) throw new Error('Kode voucher tidak valid');
+        if (await tx.order.findFirst({ where: { OR: [{ phone }, ...(user ? [{ userId: user.id }] : [])], voucher: v.code, status: { not: 'DIBATALKAN' } } })) throw new Error('Voucher ini sudah pernah kamu pakai');
+        if (subtotal < v.minSubtotal) throw new Error(`Minimal belanja ${rp(v.minSubtotal)} untuk voucher ini`);
+        discount = Math.floor((subtotal * v.percent) / 100);
+        if (v.maxDiscount) discount = Math.min(discount, v.maxDiscount); vcode = v.code;
         await tx.voucher.update({ where: { id: v.id }, data: { used: { increment: 1 } } });
       }
-      const total = subtotal - discount;
+      const total = subtotal - discount + zone[1];
       if (total > LIMITS.orderMax) throw new Error(`Nilai pesanan maksimal ${rp(LIMITS.orderMax)}. Hubungi penjual untuk pesanan besar.`);
       if (pm.key === 'COD' && total > LIMITS.codMax) throw new Error(`Pesanan COD maksimal ${rp(LIMITS.codMax)}. Gunakan QRIS atau Transfer untuk nominal lebih besar.`);
       const code = newCode();
-      const o = await tx.order.create({ data: { code, name, phone, address, subtotal, discount, voucher: vcode, total, method: pm.key, status: pm.key === 'COD' ? 'DIPROSES' : 'MENUNGGU_PEMBAYARAN', userId: user?.id, verified: otpRequired(), ip, items: { create: rows } } });
+      const o = await tx.order.create({ data: { code, name, phone, address, subtotal, shipping: zone[1], discount, voucher: vcode, total, method: pm.key, status: pm.key === 'COD' ? 'DIPROSES' : 'MENUNGGU_PEMBAYARAN', userId: user?.id, verified: otpRequired(), ip, items: { create: rows } } });
       await tx.stockLog.createMany({ data: rows.map((r) => ({ productId: r.productId, type: 'KELUAR', qty: r.qty, note: 'Pesanan ' + code })) });
       return o;
     });
     return NextResponse.json({ code: order.code, phone });
   } catch (e) {
-    const known = /Stok|produk|voucher|Voucher|maksimal/.test(e.message);
+    const known = /Stok|produk|voucher|Minimal|Voucher|maksimal/.test(e.message);
     if (!known) console.error('order gagal', e);
     return fail(known ? e.message : 'Pesanan gagal dibuat, coba lagi');
   }

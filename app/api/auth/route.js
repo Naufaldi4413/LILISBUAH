@@ -38,7 +38,7 @@ export async function POST(req) {
     // satu pintu masuk: username + password admin (dari .env) -> dasbor admin, selain itu -> akun pembeli
     if (adminCredentialsOk(id, password)) {
       const r = NextResponse.json({ ok: true, redirect: '/admin' });
-      r.cookies.set('admin', await adminToken(), cookieOpts(ADMIN_MAX_AGE)); return r;
+      r.cookies.set('admin', await adminToken(), cookieOpts(ADMIN_MAX_AGE)); r.cookies.delete('user'); return r;
     }
     u = id ? await byEmail(id) : null;
     // tetap hitung hash saat akun tidak ada agar waktu respon tidak membocorkan email yang terdaftar
@@ -46,5 +46,6 @@ export async function POST(req) {
     if (!u || !ok) return bad('Email/username atau password salah');
   }
   res.cookies.set('user', sessionValue(u.id), cookieOpts(USER_MAX_AGE));
+  res.cookies.delete('admin');
   return res;
 }

@@ -9,7 +9,7 @@ export async function POST(req) {
   const { username, password } = await req.json().catch(() => ({}));
   if (!adminCredentialsOk(username, password)) return NextResponse.json({ error: 'Username atau password salah' }, { status: 401 });
   const res = NextResponse.json({ ok: true });
-  res.cookies.set('admin', await adminToken(), cookieOpts(ADMIN_MAX_AGE)); return res;
+  res.cookies.set('admin', await adminToken(), cookieOpts(ADMIN_MAX_AGE)); res.cookies.delete('user'); return res;
 }
 
 export async function DELETE() {

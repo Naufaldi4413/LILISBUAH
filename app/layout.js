@@ -1,4 +1,5 @@
 import './globals.css';
+import { TOKO } from '@/lib/toko';
 import { currentUser, isAdmin } from '@/lib/auth';
 import SiteHeader from '@/components/SiteHeader';
 import CartToast from '@/components/CartToast';
@@ -17,7 +18,8 @@ export default async function Layout({ children }) {
           <div className="foot">
             <div className="foot-brand">
               <img src="/logo.png" alt="Lilis Buah" className="logo-foot" />
-              <p>Buah segar pilihan, dipanen setiap hari dan diantar langsung ke depan pintu Anda.</p>
+              <p>Buah segar pilihan, diantar di sekitar toko.</p>
+              <p>{TOKO.jam}<br />WhatsApp: <a href={TOKO.waLink}>{TOKO.wa}</a><br />{TOKO.alamat}</p>
             </div>
             <div>
               <span className="foot-title">Belanja</span>
@@ -30,7 +32,7 @@ export default async function Layout({ children }) {
             </div>
             <div>
               <span className="foot-title">Pembayaran</span>
-              <div className="paychips"><span>QRIS</span><span>Transfer Bank</span><span>COD</span></div>
+              <div className="paychips"><span>Transfer DANA</span><span>COD</span><span>Tunai di toko</span></div>
             </div>
           </div>
           <div className="copy">© {new Date().getFullYear()} Lilis Buah. Semua hak dilindungi.</div>

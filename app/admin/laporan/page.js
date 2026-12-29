@@ -1,14 +1,16 @@
 import { db, rp } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export default async function Laporan() {
-  const since = new Date(Date.now() - 13 * 864e5); since.setHours(0, 0, 0, 0);
+  // tanggal dihitung menurut WIB, bukan zona waktu server (UTC di Vercel)
+  const wib = (t) => new Date(new Date(t).getTime() + 7 * 36e5).toISOString().slice(0, 10);
+  const since = new Date(wib(Date.now() - 13 * 864e5) + 'T00:00:00+07:00');
   const [orders, top, products] = await Promise.all([
     db.order.findMany({ where: { status: 'SELESAI', createdAt: { gte: since } } }),
     db.orderItem.groupBy({ by: ['productId'], where: { order: { status: 'SELESAI' } }, _sum: { qty: true }, orderBy: { _sum: { qty: 'desc' } }, take: 10 }),
-    db.product.findMany({ where: { archived: false }, orderBy: { stock: 'asc' } }),
+    db.product.findMany({ orderBy: { stock: 'asc' } }),
   ]);
-  const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); days.push({ k: d.toISOString().slice(0, 10), label: d.getDate() + '/' + (d.getMonth() + 1), v: 0 }); }
-  orders.forEach((o) => { const d = days.find((x) => x.k === o.createdAt.toISOString().slice(0, 10)); if (d) d.v += o.total; });
+  const days = []; for (let i = 13; i >= 0; i--) { const k = wib(Date.now() - i * 864e5); days.push({ k, label: +k.slice(8) + '/' + +k.slice(5, 7), v: 0 }); }
+  orders.forEach((o) => { const d = days.find((x) => x.k === wib(o.createdAt)); if (d) d.v += o.total; });
   const max = Math.max(...days.map((d) => d.v), 1); const sum = days.reduce((s, d) => s + d.v, 0);
   const names = Object.fromEntries(products.map((p) => [p.id, p.name]));
   return (<><h1>Laporan</h1>
@@ -20,5 +22,5 @@ export default async function Laporan() {
     <h2>Produk terlaris</h2><table><thead><tr><th>Produk</th><th>Terjual</th></tr></thead><tbody>
       {top.map((t) => <tr key={t.productId}><td>{names[t.productId]}</td><td>{t._sum.qty}</td></tr>)}</tbody></table>
     <h2>Stok saat ini</h2><table><thead><tr><th>Produk</th><th>Stok</th></tr></thead><tbody>
-      {products.map((p) => <tr key={p.id}><td>{p.name}</td><td className={p.stock <= 10 ? 'warn' : ''}>{p.stock}</td></tr>)}</tbody></table></>);
+      {products.filter((p) => !p.archived).map((p) => <tr key={p.id}><td>{p.name}</td><td className={p.stock <= 10 ? 'warn' : ''}>{p.stock}</td></tr>)}</tbody></table></>);
 }

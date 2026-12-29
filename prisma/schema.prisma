@@ -23,6 +23,7 @@ model Product {
   name        String
   price       Int
   stock       Int         @default(0)
+  unit        String      @default("kg")
   category    String      @default("Buah")
   description String      @default("")
   image       String      @default("")
@@ -42,6 +43,7 @@ model Order {
   discount  Int         @default(0)
   voucher   String      @default("")
   total     Int
+  shipping  Int         @default(0)
   proof     String      @default("")
   method    String      @default("TRANSFER")
   status    String      @default("MENUNGGU_PEMBAYARAN")
@@ -73,6 +75,9 @@ model Voucher {
   code    String  @unique
   title   String
   percent Int
+  minSubtotal Int @default(0)
+  maxDiscount Int @default(0)
+  endsAt  DateTime?
   active  Boolean @default(true)
   used    Int     @default(0)
 }
@@ -145,4 +150,11 @@ model Blocked {
   createdAt DateTime @default(now())
 
   @@unique([type, value])
+}
+
+// foto produk yang diunggah admin (disimpan di database agar tetap ada di Vercel)
+model Image {
+  id   Int    @id @default(autoincrement())
+  mime String
+  data Bytes
 }

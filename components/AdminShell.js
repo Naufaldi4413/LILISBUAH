@@ -39,6 +39,7 @@ export default function AdminShell({ children, badges = {} }) {
         <button type="button" className="adm-burger" onClick={() => setOpen(true)} aria-label="Buka menu"><Icon name="menu" /></button>
         <div className="adm-title">{title}</div>
         <a className="adm-shop" href="/"><Icon name="store" size={18} /><span>Lihat toko</span></a>
+        <button type="button" onClick={logout}><Icon name="out" size={18} /> Keluar</button>
         <div className="adm-user"><div className="adm-ava">A</div><div><b>Admin</b><small>Pemilik Toko</small></div></div>
       </header>
       <div className="adm-content">{children}</div>
